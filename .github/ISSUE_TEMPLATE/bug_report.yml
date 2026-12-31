@@ -38,7 +38,7 @@ body:
     id: groupsio-id
     attributes:
       label: Groups.io Message ID
-      description: Optional: If this issue was discussed in the FC forum, enter the message ID with the prefix (e.g. 5522) or paste the full link.
+      description: "Optional: If this issue was discussed in the FC forum, enter the message ID with the prefix (e.g. 5522) or paste the full link."
       placeholder: "e.g. 5522"
     validations:
       required: false
