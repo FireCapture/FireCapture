@@ -32,22 +32,6 @@ body:
     validations:
       required: false
 
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives Considered
-      description: Have you considered any alternative solutions or workarounds?
-    validations:
-      required: false
-
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional Information
-      description: Add screenshots, mockups, examples, or other relevant details.
-    validations:
-      required: false
-
   - type: input
     id: groupsio-id
     attributes:
