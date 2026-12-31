@@ -47,3 +47,12 @@ body:
       description: Add screenshots, mockups, examples, or other relevant details.
     validations:
       required: false
+
+  - type: input
+    id: groupsio-id
+    attributes:
+      label: Groups.io Message ID
+      description: "Optional: If this issue was discussed in the FC forum, enter the message ID with the prefix (e.g. 5522) or paste the full link."
+      placeholder: "e.g. 5522"
+    validations:
+      required: false
