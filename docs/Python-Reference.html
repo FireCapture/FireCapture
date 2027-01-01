@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireCapture Python Scripting</title>
+<style>
+  :root { --bg:#fff; --fg:#222; --muted:#666; --accent:#1f6fb2; --code:#f4f6f8; --border:#dde2e7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1b1d21; --fg:#e4e4e4; --muted:#9aa; --accent:#6fb3ff; --code:#262a30; --border:#3a3f47; }
+  }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 "Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  header { background:#28344a; color:#fff; padding:24px 32px; }
+  header h1 { margin:0; font-size:28px; } header h1 span.y { color:#ffd43b; } header h1 span.p { color:#5096e6; }
+  header p { margin:6px 0 0; color:#c9d3e0; }
+  .wrap { display:flex; max-width:1200px; margin:0 auto; }
+  nav { width:230px; flex:none; padding:20px; position:sticky; top:0; align-self:flex-start; max-height:100vh; overflow:auto; font-size:14px; }
+  nav a { display:block; color:var(--fg); text-decoration:none; padding:3px 0; } nav a:hover { color:var(--accent); }
+  nav a.sub { padding-left:14px; color:var(--muted); }
+  main { flex:1; padding:20px 32px 60px; min-width:0; }
+  h2 { border-bottom:2px solid var(--border); padding-bottom:4px; margin-top:40px; }
+  h3 { margin-top:28px; color:var(--accent); }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; font-family:Consolas,"Courier New",monospace; font-size:13.5px; }
+  pre { background:var(--code); border:1px solid var(--border); border-radius:6px; padding:12px 14px; overflow:auto; }
+  pre code { background:none; padding:0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { border:1px solid var(--border); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--code); }
+  td:first-child { white-space:nowrap; font-family:Consolas,monospace; font-size:13px; }
+  .note { border-left:4px solid var(--accent); background:var(--code); padding:8px 14px; margin:12px 0; border-radius:0 6px 6px 0; }
+  .warn { border-left-color:#e0a020; }
+  @media (max-width:800px) { nav { display:none; } main { padding:16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="p">P</span><span class="y">y</span>thon Scripting for FireCapture</h1>
+  <p>Control FireCapture and analyse live frames with your own Python 3 scripts. API version 1, FireCapture v3.0.</p>
+</header>
+<div class="wrap">
+<nav>
+  <a href="#intro">Introduction</a>
+  <a href="#install">Installation</a>
+  <a href="#run">Running scripts</a>
+  <a class="sub" href="#run-window">Python window</a>
+  <a class="sub" href="#run-console">Console / editor</a>
+  <a href="#concepts">Concepts</a>
+  <a class="sub" href="#session">Session</a>
+  <a class="sub" href="#control">Control mode</a>
+  <a class="sub" href="#stop">Stop &amp; running()</a>
+  <a class="sub" href="#frames">Frames</a>
+  <a href="#api">API reference</a>
+  <a class="sub" href="#api-general">General</a>
+  <a class="sub" href="#api-control">Control mode</a>
+  <a class="sub" href="#api-camera">Camera</a>
+  <a class="sub" href="#api-settings">Capture settings</a>
+  <a class="sub" href="#api-capture">Capture</a>
+  <a class="sub" href="#api-image">AutoAlign &amp; autoguiding</a>
+  <a class="sub" href="#api-frames">Frames</a>
+  <a class="sub" href="#api-hardware">Focuser, filter wheel &amp; telescope</a>
+  <a class="sub" href="#api-focuser">&nbsp;&nbsp;Focuser</a>
+  <a class="sub" href="#api-filterwheel">&nbsp;&nbsp;Filter wheel</a>
+  <a class="sub" href="#api-telescope">&nbsp;&nbsp;Telescope</a>
+  <a class="sub" href="#api-helpers">Helpers</a>
+  <a class="sub" href="#api-errors">Exceptions</a>
+  <a href="#examples">Examples</a>
+  <a class="sub" href="#examples-devices">Device examples</a>
+  <a href="#faq">FAQ &amp; troubleshooting</a>
+</nav>
+<main>
+
+<h2 id="intro">Introduction</h2>
+<p>FireCapture can be controlled by Python scripts. A script can change exposure, gain, ROI, binning,
+16 bit mode, on/off switches (e.g. AutoHisto, HighSpeed), file format, capture folder, profile and capture limit,
+start and stop captures, capture single frames, watch the capture status and read live camera frames.
+It can also control the configured focuser, filter wheel and telescope,
+e.g. for automatic focusing, filter sequences, measurements or exposure series.</p>
+<p>Scripts run in a separate Python process. They talk to FireCapture over a local network connection
+(only <code>127.0.0.1</code>, protected by a random token). A crashing or hanging script cannot crash FireCapture.</p>
+<pre><code>import firecapture as fc
+
+fc.set_exposure(5.0)                 # ms
+frame = fc.get_frame()               # next live frame
+print(frame.width, frame.height, frame.format)
+fc.start_capture(frames=500, wait=True)</code></pre>
+
+<h2 id="install">Installation</h2>
+<ol>
+  <li>Install <b>Python 3.8 or newer</b> from <a href="https://www.python.org">python.org</a>.
+      On Windows the Python launcher <code>py</code> is installed by default.</li>
+  <li>Optional: <code>pip install numpy</code> (for <code>Frame.to_numpy()</code>), plus any library you like (OpenCV, SciPy, matplotlib ...).
+      Raspberry Pi OS: <code>sudo apt install python3-numpy</code>.</li>
+  <li>The module <code>firecapture.py</code> and the examples are in the folder <code>python</code> of the FireCapture installation.
+      Nothing has to be installed with pip.</li>
+</ol>
+
+<h2 id="run">Running scripts</h2>
+<h3 id="run-window">In the FireCapture Python window</h3>
+<p>Click the <b>Py</b> button in the toolbar. Select a script (the examples are listed already), press <b>Start</b>.
+The script is shown in the upper part; the line that is currently running is highlighted.
+The output of the script (<code>print</code>, errors) is shown below. <b>Stop</b> asks the script to end
+(see <a href="#stop">running()</a>); if it does not end within 3 seconds, it is terminated.
+The <b>i</b> button opens this documentation.</p>
+<p>FireCapture finds Python automatically and shows the version and command next to <b>Python</b>. It tries in this order:</p>
+<ul>
+  <li>Windows: <code>py -3</code> (Python launcher, newest installed Python 3), <code>python</code>, <code>python3</code></li>
+  <li>Mac: <code>/opt/homebrew/bin/python3</code>, <code>/usr/local/bin/python3</code>, python.org installation, <code>python3</code></li>
+  <li>Linux and Raspberry Pi OS: <code>python3</code>, <code>python</code>, <code>/usr/bin/python3</code> (Python 3 is preinstalled)</li>
+</ul>
+<p>To use another installation (e.g. a virtual environment or Anaconda), close FireCapture and set the key
+<code>pythonCommand</code> in <code>FireCapture.ini</code> to the full path of the Python executable, e.g.
+<code>pythonCommand=C:\\envs\\astro\\python.exe</code>. It is tried first.</p>
+
+<h3 id="run-console">From a console, IDE or Jupyter</h3>
+<p>Scripts can also be started outside FireCapture, e.g. from VS Code, PyCharm, Spyder or Jupyter, which is handy for debugging.
+FireCapture must be running. Make the module importable by setting <code>PYTHONPATH</code>:</p>
+<pre><code>:: Windows (cmd)
+set PYTHONPATH=C:\FireCapture_v3.0\python
+py -3 myscript.py
+
+# Linux / Mac
+export PYTHONPATH=/opt/FireCapture_v3.0/python
+python3 myscript.py</code></pre>
+<p>The exact command is shown at the bottom of the Python window. Alternatively copy <code>firecapture.py</code> next to your script.</p>
+<p>The script finds FireCapture through the file <code>python.port</code> in the FireCapture user folder
+(<code>%USERPROFILE%\FireCapture</code>, Mac: <code>~/Library/FireCapture</code>), which a running FireCapture writes on start.</p>
+
+<h2 id="concepts">Concepts</h2>
+<h3 id="session">Session</h3>
+<ul>
+  <li>The first API call connects automatically. <code>fc.connect()</code> does it explicitly.</li>
+  <li>Only <b>one script</b> can be connected at a time. A second one gets <code>SessionBusyError</code>.</li>
+  <li>While Autorun, TimeLapse or the Script-Interface is open, no Python script can connect, and vice versa.</li>
+  <li>When the script ends (normally, by error or Stop), FireCapture automatically releases control mode and
+      stops a capture that was started by the script.</li>
+  <li>Changes made by the script (exposure, ROI ...) stay active after the script ends, exactly as if done in the UI.
+      Use <a href="#api-helpers"><code>fc.preserve()</code></a> to restore them.</li>
+</ul>
+
+<h3 id="control">Control mode</h3>
+<p>Without control mode the user can keep working in FireCapture while the script reads frames or changes settings
+(good for analysis tools and focus assistants). For automated sequences use control mode: the capture buttons are
+locked like during Autorun, so the user cannot start a capture in between.</p>
+<pre><code>with fc.control():
+    fc.start_capture(frames=1000, wait=True)</code></pre>
+
+<h3 id="stop">Stop and running()</h3>
+<p>When the user presses <b>Stop</b>, <code>fc.running()</code> returns <code>False</code>. Check it in every loop
+and end the script cleanly. <code>fc.wait(seconds)</code> sleeps and returns <code>False</code> early on Stop.</p>
+<pre><code>while fc.running():
+    f = fc.get_frame()
+    ...</code></pre>
+
+<h3 id="frames">Frames</h3>
+<p><code>fc.get_frame()</code> waits for the <b>next</b> camera frame and returns a <code>Frame</code>. FireCapture copies
+a frame only when the script asks for one, so the camera speed is not affected. A slow script simply skips frames.</p>
+<table>
+  <tr><th>source</th><th>Content</th></tr>
+  <tr><td>"raw" (default)</td><td>Frame after FireCapture pre-processing (dark/flat), the same data that is recorded.
+    No gamma, no display stretch.</td></tr>
+  <tr><td>"preview"</td><td>Like raw, but 16 bit data is scaled down to 8 bit.</td></tr>
+</table>
+<table>
+  <tr><th>format</th><th>Data layout</th><th>to_numpy()</th></tr>
+  <tr><td>MONO8</td><td>1 byte per pixel. Also RAW Bayer data of color cameras (see <code>pattern</code>).</td><td>(h, w) uint8</td></tr>
+  <tr><td>MONO16</td><td>2 bytes per pixel, little endian. <code>bits</code> = significant bits.</td><td>(h, w) uint16</td></tr>
+  <tr><td>RGB24</td><td>3 bytes per pixel R, G, B: only with "Force record in color (RGB24)" or color cameras without RAW mode.
+  With debayered live view, frames stay RAW Bayer (MONO8/MONO16 + <code>pattern</code>), as recorded.</td><td>(h, w, 3) uint8</td></tr>
+</table>
+<p>Attributes: <code>width, height, format, bits, channels, pattern</code> (Bayer pattern such as <code>"RGGB"</code> for RAW
+frames, else <code>None</code>), <code>timestamp</code> (ms since 1970), <code>frame</code> (frame counter), <code>data</code> (bytes).</p>
+
+<h2 id="api">API reference</h2>
+<p>All functions are module functions: <code>import firecapture as fc</code>. Sizes are in output pixels (after binning), exposure in milliseconds.</p>
+
+<h3 id="api-general">General</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>connect(host, port, token, timeout)</td><td>Connect explicitly. Normally not needed. Returns version info.</td></tr>
+<tr><td>close()</td><td>Close the connection (also done automatically at script end).</td></tr>
+<tr><td>version()</td><td><code>{'fc': 'FireCapture v3.0.01', 'api': 1}</code></td></tr>
+<tr><td>log(text) / error(text)</td><td>Write a line into the FireCapture log.</td></tr>
+<tr><td>status(text)</td><td>Show a short status text in the Python window.</td></tr>
+<tr><td>beep()</td><td>Short sound.</td></tr>
+<tr><td>running()</td><td><code>False</code> after the user pressed Stop.</td></tr>
+<tr><td>wait(seconds)</td><td>Sleep; returns <code>False</code> early on Stop.</td></tr>
+</table>
+
+<h3 id="api-control">Control mode</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>acquire_control()</td><td>Lock the capture buttons in FireCapture. <code>ControlError</code> if FireCapture is busy.</td></tr>
+<tr><td>release_control()</td><td>Unlock.</td></tr>
+<tr><td>has_control()</td><td>True while control mode is active.</td></tr>
+<tr><td>with control():</td><td>Control mode for the block.</td></tr>
+</table>
+
+<h3 id="api-camera">Camera</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>is_camera_connected()</td><td>True if a camera is open.</td></tr>
+<tr><td>get_camera_info()</td><td>dict: <code>name, max_width, max_height, pixel_size, bit_depth, color, raw_bayer, bayer_pattern, supports_16bit, supports_binning, max_binning, controls</code></td></tr>
+<tr><td>get_camera_settings()</td><td>dict: <code>exposure_ms, gain, roi, binning, mono16, filetype, limit, profile, filter, controls, switches</code>. <code>switches</code> = on/off state of every control with a checkbox.</td></tr>
+<tr><td>get_exposure() / set_exposure(ms)</td><td>Exposure in ms. FireCapture switches its internal exposure range automatically. Out of range: <code>ValueError</code>.</td></tr>
+<tr><td>get_exposure_range()</td><td><code>(min_ms, max_ms)</code> for the full camera exposure range.</td></tr>
+<tr><td>get_controls()</td><td>Names of the camera controls, e.g. <code>['Gain', 'Gamma', 'Brightness', ...]</code>. Depends on the camera.</td></tr>
+<tr><td>get_control(name) / set_control(name, value)</td><td>Integer value of a control, same values as the sliders in FireCapture. Pure on/off switches have no value (<code>None</code>); <code>set_control()</code> raises <code>NotSupportedError</code> for them.</td></tr>
+<tr><td>get_control_range(name)</td><td><code>(min, max)</code></td></tr>
+<tr><td>get_control_info(name)</td><td>dict: <code>name, value, min, max, switch, on_off, enabled</code>. <code>switch</code> = pure on/off switch, <code>on_off</code> = has a checkbox, <code>enabled</code> = checkbox state.</td></tr>
+<tr><td>is_control_enabled(name) / set_control_enabled(name, on=True)</td><td>Same as the checkbox of a control. Pure switches: <code>HighSpeed, HDR, LowNoise, Fan, AntiDew, HardwareBin ...</code>. Sliders with a checkbox: <code>AutoHisto, Gamma, Cooler, TargetTemp, SoftwareGain ...</code>. Exposure has no auto mode here. <code>NotSupportedError</code> if the control has no checkbox.</td></tr>
+<tr><td>get_gain() / set_gain(v)</td><td>Shortcut for <code>"Gain"</code>.</td></tr>
+<tr><td>get_gamma() / set_gamma(v)</td><td>Shortcut for <code>"Gamma"</code>.</td></tr>
+<tr><td>get_offset() / set_offset(v)</td><td>Offset / black level (<code>Brightness</code> or <code>BlackLevel</code>, whatever the camera has).</td></tr>
+<tr><td>get_roi()</td><td><code>{'x','y','width','height'}</code></td></tr>
+<tr><td>get_max_size()</td><td>Maximum size (current binning).</td></tr>
+<tr><td>set_roi(width, height, x=0, y=0)</td><td>Set ROI and wait until active. The camera may round the size; returns the actual ROI.</td></tr>
+<tr><td>set_max_roi()</td><td>Full sensor size.</td></tr>
+<tr><td>get_binning() / set_binning(n)</td><td>1 = off, 2, 3, 4 ... up to <code>max_binning</code>.</td></tr>
+<tr><td>is_16bit() / set_16bit(on)</td><td>16 bit mode. <code>NotSupportedError</code> if the camera has none.</td></tr>
+</table>
+
+<h3 id="api-settings">Capture settings</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>get_filetypes()</td><td>File types available in the current mode, e.g. <code>['SER', 'AVI', 'FIT', 'TIF', 'PNG', ...]</code></td></tr>
+<tr><td>get_filetype() / set_filetype(name)</td><td>Current file type. Not changeable during a capture.</td></tr>
+<tr><td>get_limit()</td><td><code>None</code> or <code>{'type': 'frames'|'seconds'|'minutes'|'mb', 'value': n}</code></td></tr>
+<tr><td>set_limit(frames=, seconds=, minutes=, mb=)</td><td>Set one limit; no argument = no limit.</td></tr>
+<tr><td>get_profiles() / get_profile() / set_profile(name)</td><td>Capture profiles (Jupiter, Moon ...).</td></tr>
+</table>
+
+<h3 id="api-capture">Capture</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>start_capture(frames=, seconds=, minutes=, mb=, wait=False)</td><td>Start a capture, optionally with a limit. <code>wait=True</code> waits until the file is written and returns the file name. <code>CaptureBusyError</code> if a capture is running.</td></tr>
+<tr><td>stop_capture()</td><td>Stop the running capture.</td></tr>
+<tr><td>is_capturing()</td><td>True while capturing <b>or</b> while frames are still being written from the RAM buffer.</td></tr>
+<tr><td>wait_capture(timeout=None)</td><td>Wait until finished and written. Returns the file name, or <code>None</code> on Stop/timeout.</td></tr>
+<tr><td>last_capture_file()</td><td>File name of the last capture. Image series (PNG, TIFF, FITS ...) report the series base name.</td></tr>
+<tr><td>capture_single_frame(path=None, filetype=None, timeout=60)</td><td>Capture exactly one frame and return the file name. <code>filetype</code> e.g. <code>"PNG"</code>, <code>"TIF"</code>, <code>"FIT"</code>, <code>"SER"</code>; limit and file type are restored afterwards. <code>path</code> = target folder (existing or without file extension, created if needed) or target file name: the file is moved there (in a folder an existing name gets <code>_1</code>, <code>_2</code> ...). <code>None</code> if the script was stopped, <code>FrameTimeoutError</code> after <code>timeout</code>.</td></tr>
+<tr><td>get_status()</td><td>dict: <code>capturing, pending, paused, frames_captured, frames_saved, elapsed_s, fps, avg_fps, max_fps, size_mb, data_rate_mb_s, frames_lost, frames_lost_last_minute, ram_buffer_free, ram_buffer_pending, last_file, capture_root</code>. Same numbers as the status panel.</td></tr>
+<tr><td>get_capture_folder()</td><td>Folder of today's captures (root + profile + date).</td></tr>
+<tr><td>get_capture_root() / set_capture_root(path)</td><td>Capture root folder, same as the <i>Folder</i> button. The folder must exist and be writable. Stored in the settings like the button. <code>CaptureBusyError</code> during a capture.</td></tr>
+</table>
+
+<h3 id="api-image">AutoAlign &amp; autoguiding</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>get_align_mode()</td><td>Alignment mode of the current profile: <code>"Planet"</code>, <code>"Surface"</code> or <code>"NONE"</code> (set in the profile settings).</td></tr>
+<tr><td>is_auto_align() / set_auto_align(on=True)</td><td>AutoAlign checkbox (image stabilizer). Switching on needs alignment mode <code>"Planet"</code>, otherwise <code>NotSupportedError</code>. Switching off always works.</td></tr>
+<tr><td>is_autoguide() / set_autoguide(on=True)</td><td>Autoguide checkbox: FireCapture guides the telescope to keep the object in place. <code>ConnectionError</code> if no telescope is enabled and connected, <code>TargetNotFoundError</code> if no planet (or surface anchor in mode Surface) is found in the image. While autoguiding, <code>pulse_guide()</code> and telescope motion raise <code>DeviceBusyError</code>.</td></tr>
+</table>
+
+<h3 id="api-frames">Frames</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>get_frame(source="raw", timeout=5.0)</td><td>Next live frame as <code>Frame</code>. <code>FrameTimeoutError</code> if none arrives.</td></tr>
+<tr><td>Frame.to_numpy()</td><td>numpy array (needs numpy).</td></tr>
+</table>
+
+<h3 id="api-hardware">Focuser, filter wheel &amp; telescope</h3>
+<p>These functions control the devices configured in FireCapture (Settings &rarr; Hardware) through
+ASCOM, ASCOM Alpaca or INDI. Connect the device in FireCapture first; the script does not open or close devices.</p>
+<ul>
+  <li>Device not configured or not connected &rarr; <code>ConnectionError</code>.</li>
+  <li>The device (or its driver) cannot do the operation &rarr; <code>NotSupportedError</code>. Check the <code>*_info()</code> dict first.</li>
+  <li>Moves with <code>wait=True</code> that do not finish in time &rarr; <code>DeviceTimeoutError</code>.</li>
+  <li>Control mode is not needed. Device functions can be used during a capture, except <code>set_filter()</code>.</li>
+</ul>
+
+<h3 id="api-focuser">Focuser</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>get_focuser_info()</td><td>dict, see below. Works also without a focuser (<code>connected</code> = False).</td></tr>
+<tr><td>is_focuser_connected()</td><td>True if the configured focuser is connected.</td></tr>
+<tr><td>get_focuser_position()</td><td>Current position in steps. <code>NotSupportedError</code> if the focuser reports no position.</td></tr>
+<tr><td>move_focuser_to(position, wait=False, timeout=30.0)</td><td>Absolute move. Only for absolute focusers (<code>absolute</code> = True), <code>0 &le; position &le; max_position</code>.
+  Without wait: returns <code>None</code> immediately. With wait: <code>True</code> = arrived, <code>False</code> = stopped at another position
+  (driver limit, halt, backlash compensation).</td></tr>
+<tr><td>move_focuser_by(steps, wait=False, timeout=30.0)</td><td>Relative move, <code>+</code> = outward, <code>-</code> = inward. <code>|steps| &le; max_increment</code> if the focuser reports one.
+  Return value like <code>move_focuser_to</code>.</td></tr>
+<tr><td>is_focuser_moving()</td><td>True while the focuser moves.</td></tr>
+<tr><td>wait_focuser(timeout=30.0, position=None)</td><td>Waits until the focuser stands still. With <code>position</code>: <code>True</code> = at this position,
+  <code>False</code> = stopped elsewhere (still for 2 s). Without: <code>True</code>.</td></tr>
+<tr><td>halt_focuser()</td><td>Stops a running move. <code>NotSupportedError</code> if <code>halt_supported</code> = False.</td></tr>
+</table>
+<p><code>get_focuser_info()</code> keys:</p>
+<table>
+<tr><th>Key</th><th>Meaning</th></tr>
+<tr><td>configured</td><td>A focuser is selected in the hardware settings.</td></tr>
+<tr><td>connected</td><td>The focuser is connected. The keys below only exist if True.</td></tr>
+<tr><td>backend</td><td><code>ASCOM</code>, <code>ALPACA</code> or <code>INDI</code>.</td></tr>
+<tr><td>absolute</td><td>Absolute positioning possible (<code>move_focuser_to</code>).</td></tr>
+<tr><td>position_supported / position</td><td>Position readable / current position (else <code>None</code>).</td></tr>
+<tr><td>relative_move_supported</td><td>Native relative moves.</td></tr>
+<tr><td>halt_supported</td><td><code>halt_focuser()</code> possible.</td></tr>
+<tr><td>max_position</td><td>Highest position, or <code>None</code>.</td></tr>
+<tr><td>max_increment</td><td>Largest single move in steps, or <code>None</code>.</td></tr>
+<tr><td>step_size</td><td>Step size in &micro;m, or <code>None</code>.</td></tr>
+<tr><td>temperature_supported / temperature</td><td>Temperature sensor / value in &deg;C (else <code>None</code>).</td></tr>
+</table>
+
+<h3 id="api-filterwheel">Filter wheel and filters</h3>
+<p>Two levels:</p>
+<ul>
+  <li><b>FireCapture filter</b> (<code>get_filters</code>, <code>get_filter</code>, <code>set_filter</code>): works like choosing the filter in the FireCapture filter list.
+  The filter name goes into the file name, the wheel moves to the filter's slot (wheel sequence in the filter settings), and per-filter
+  focuser and rotator positions are applied. Works also without a filter wheel. Use this for captures.</li>
+  <li><b>Raw wheel position</b> (<code>set_filter_position</code> &hellip;): only moves the wheel. The FireCapture filter, file name and offsets stay unchanged.</li>
+</ul>
+<p>Wheel positions are 0-based (first slot = 0). Many wheels report <code>-1</code> while moving.</p>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>get_filters()</td><td>list of dicts <code>{'name': 'R', 'wheel_position': 0}</code> for all FireCapture filters.
+  <code>wheel_position</code> = -1: filter is not in the wheel sequence.</td></tr>
+<tr><td>get_filter()</td><td>Name of the current FireCapture filter, or <code>None</code>.</td></tr>
+<tr><td>set_filter(name, wait=True, timeout=30.0)</td><td>Selects a FireCapture filter (name not case-sensitive). Returns the wheel position (-1 = not in the wheel).
+  With wait and a connected wheel: waits until the wheel is at that position. <code>ValueError</code> for unknown names,
+  <code>CaptureBusyError</code> during a capture. Focuser offset moves are not awaited: use <code>wait_focuser()</code>.
+  Like the filter list, it also restores the values stored for that filter (exposure, gain, file type ...):
+  call <code>set_filetype()</code>, <code>set_exposure()</code> etc. after <code>set_filter()</code>.</td></tr>
+<tr><td>get_filterwheel_info()</td><td>dict, see below.</td></tr>
+<tr><td>is_filterwheel_connected()</td><td>True if the configured wheel is connected.</td></tr>
+<tr><td>get_filter_position()</td><td>Current wheel position (0-based, -1 = moving/unknown).</td></tr>
+<tr><td>set_filter_position(position, wait=True, timeout=30.0)</td><td>Moves the wheel to a slot. With wait: until the wheel reports this position.
+  Some drivers (e.g. Alpaca) already block until the move is done.
+  <code>ValueError</code> if <code>position</code> &gt;= <code>slots</code> (if the wheel reports its slot count).</td></tr>
+<tr><td>is_filterwheel_moving()</td><td>True while moving. Always False if the wheel cannot report movement.</td></tr>
+<tr><td>wait_filterwheel(timeout=30.0, position=None)</td><td>Waits until the wheel stands still at a valid position (or at <code>position</code>).</td></tr>
+</table>
+<p><code>get_filterwheel_info()</code> keys: <code>configured</code>, <code>connected</code>, <code>backend</code>, <code>current_filter</code>,
+<code>filters</code> (like <code>get_filters()</code>), and if connected <code>position</code>, <code>slots</code> (number of slots; ASCOM, Alpaca and INDI only, else <code>None</code>),
+<code>moving_supported</code>, <code>moving</code>.</p>
+
+<h3 id="api-telescope">Telescope</h3>
+<p>The telescope is the mount selected as autoguider interface in FireCapture (ASCOM, Alpaca or INDI).
+Directions: <code>north</code>, <code>south</code>, <code>east</code>, <code>west</code>.</p>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>get_telescope_info()</td><td>dict, see below.</td></tr>
+<tr><td>is_telescope_connected()</td><td>True if the mount is connected.</td></tr>
+<tr><td>is_telescope_slewing()</td><td>True while the mount slews, moves an axis or runs a guide pulse.</td></tr>
+<tr><td>pulse_guide(direction, duration_ms)</td><td>Timed guide pulse at the mount's guide rate. Returns immediately; use <code>is_telescope_slewing()</code> to wait.</td></tr>
+<tr><td>start_telescope_motion(direction, rate="slow")</td><td>Starts a continuous axis motion until <code>stop_telescope_motion()</code>.
+  Rates: <code>guide</code> = autoguider rate, <code>slow</code> = manual rate, <code>fast</code> = manual fast rate,
+  <code>medium</code> = between slow and fast (Settings &rarr; Hardware &rarr; Telescope). INDI uses the nearest driver slew rate
+  (GUIDE/CENTERING/FIND/MAX).</td></tr>
+<tr><td>stop_telescope_motion(direction=None)</td><td>Stops the axis of <code>direction</code> (north/south = DEC, east/west = RA), or both axes.</td></tr>
+<tr><td>abort_telescope_motion()</td><td>Emergency stop of all mount motion.</td></tr>
+</table>
+<p><code>get_telescope_info()</code> keys: <code>configured</code>, <code>connected</code>, <code>backend</code>, <code>capabilities</code>
+and if connected <code>slewing</code>, <code>autoguiding</code> (FireCapture autoguider running).
+<code>capabilities</code>: <code>pulse_guide</code>, <code>move_axis</code>, <code>move_rates</code>, <code>abort</code>, <code>park</code> (informational; no park function).</p>
+<div class="note warn">
+<ul style="margin:0;padding-left:18px">
+  <li>While the FireCapture autoguider runs, <code>pulse_guide</code> and <code>start_telescope_motion</code> raise <code>DeviceBusyError</code>.</li>
+  <li>If &quot;Skip guiding if mount is slewing&quot; is enabled in the settings, pulses/motions during a slew are silently skipped.</li>
+  <li>ASCOM/Alpaca: an RA motion switches tracking off; <code>stop_telescope_motion()</code> switches it on again.
+  <code>abort_telescope_motion()</code> and some INDI drivers may stop tracking: check the mount afterwards.</li>
+  <li>Always stop motions in a <code>finally:</code> block, so the mount stops also after Stop or an error.</li>
+</ul>
+</div>
+
+<h3 id="api-helpers">Helpers</h3>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td>with preserve():</td><td>Exposure, gain, other slider values, on/off switches, AutoAlign, autoguiding, ROI, binning, 16 bit, file type, limit and capture root folder are restored after the block.</td></tr>
+</table>
+
+<h3 id="api-errors">Exceptions</h3>
+<p>All errors derive from <code>fc.FireCaptureError</code>.</p>
+<table>
+<tr><th>Exception</th><th>When</th></tr>
+<tr><td>ConnectionError</td><td>FireCapture not running, connection lost, wrong API version, or focuser/filter wheel/telescope not connected.</td></tr>
+<tr><td>SessionBusyError</td><td>Another script is connected, or Autorun/TimeLapse/Script-Interface is active.</td></tr>
+<tr><td>ControlError</td><td>Control mode not possible.</td></tr>
+<tr><td>CaptureBusyError</td><td>Capture running or still being written.</td></tr>
+<tr><td>FrameTimeoutError</td><td>No frame within the timeout (camera stopped, long exposure).</td></tr>
+<tr><td>DeviceTimeoutError</td><td>A focuser or filter wheel did not finish moving within the timeout.</td></tr>
+<tr><td>DeviceBusyError</td><td>The telescope is in use by the FireCapture autoguider.</td></tr>
+<tr><td>NotSupportedError</td><td>Not supported by camera, device or current mode (e.g. unknown control, focuser without position).</td></tr>
+<tr><td>ValueError</td><td>Invalid argument, out of range. Also a Python <code>ValueError</code>.</td></tr>
+<tr><td>TargetNotFoundError</td><td>Autoguiding could not start: no planet (or surface anchor) found in the image.</td></tr>
+</table>
+
+<h2 id="examples">Examples</h2>
+<p>More examples are in <code>python/examples</code>.</p>
+
+<h3>Camera info and frame statistics</h3>
+<pre><code>import firecapture as fc
+
+info = fc.get_camera_info()
+print(info["name"], info["max_width"], "x", info["max_height"])
+for i in range(10):
+    if not fc.running():
+        break
+    a = fc.get_frame().to_numpy()
+    print("mean %.1f  max %d" % (a.mean(), a.max()))</code></pre>
+
+<h3>Exposure series</h3>
+<pre><code>import firecapture as fc
+
+with fc.control(), fc.preserve():
+    fc.set_filetype("SER")
+    for ms in (2, 5, 10, 20):
+        if not fc.running():
+            break
+        fc.set_exposure(ms)
+        fc.status("capturing %g ms" % ms)
+        name = fc.start_capture(frames=200, wait=True)
+        print(ms, "ms ->", name)
+fc.beep()</code></pre>
+
+<h3>Focus value (sharpness) live</h3>
+<pre><code>import numpy as np
+import firecapture as fc
+
+while fc.running():
+    a = fc.get_frame(source="preview").to_numpy().astype(np.float32)
+    if a.ndim == 3:
+        a = a.mean(axis=2)
+    gy, gx = np.gradient(a)
+    sharp = float((gx * gx + gy * gy).mean())
+    fc.status("sharpness %.1f" % sharp)</code></pre>
+
+<h3>Auto exposure to a target histogram peak</h3>
+<pre><code>import numpy as np
+import firecapture as fc
+
+TARGET = 0.6                         # 60 % of full scale
+lo, hi = fc.get_exposure_range()
+for _ in range(10):
+    f = fc.get_frame()
+    a = f.to_numpy()
+    full = (1 &lt;&lt; 16) - 1 if f.format == "MONO16" else 255
+    peak = np.percentile(a, 99.5) / full
+    if abs(peak - TARGET) &lt; 0.03:
+        break
+    exp = fc.get_exposure() * TARGET / max(peak, 0.01)
+    fc.set_exposure(min(hi, max(lo, exp)))
+    fc.get_frame()                   # skip one frame after the change
+print("exposure %.2f ms" % fc.get_exposure())</code></pre>
+
+<h3>ROI around the brightest object</h3>
+<pre><code>import numpy as np
+import firecapture as fc
+
+fc.set_max_roi()
+a = fc.get_frame(source="preview").to_numpy()
+if a.ndim == 3:
+    a = a.mean(axis=2)
+y, x = np.unravel_index(np.argmax(a), a.shape)
+w, h = 640, 480
+m = fc.get_max_size()
+x0 = int(min(max(0, x - w // 2), m["width"] - w))
+y0 = int(min(max(0, y - h // 2), m["height"] - h))
+print(fc.set_roi(w, h, x0, y0))</code></pre>
+
+<h3>Error handling</h3>
+<pre><code>import firecapture as fc
+
+try:
+    fc.set_16bit(True)
+except fc.NotSupportedError:
+    print("camera has no 16 bit mode")
+except fc.ConnectionError as e:
+    print("FireCapture not reachable:", e)</code></pre>
+
+<h3>Switches: AutoHisto and HighSpeed</h3>
+<pre><code>import firecapture as fc
+
+with fc.control(), fc.preserve():
+    if "AutoHisto" in fc.get_controls():
+        fc.set_control("AutoHisto", 70)          # target histogram in %
+        fc.set_control_enabled("AutoHisto", True)
+    if "HighSpeed" in fc.get_controls():
+        fc.set_control_enabled("HighSpeed", True)
+    print(fc.get_camera_settings()["switches"])
+    fc.start_capture(seconds=10, wait=True)</code></pre>
+
+<h3>Single frames into an own folder</h3>
+<pre><code>import os
+import firecapture as fc
+
+target = os.path.join(os.path.expanduser("~"), "fc_singles")
+with fc.control():
+    for i in range(3):
+        print(fc.capture_single_frame(path=target, filetype="PNG"))
+        fc.wait(2)</code></pre>
+
+<h3>Capture status while recording</h3>
+<pre><code>import firecapture as fc
+
+fc.start_capture(seconds=20)
+while fc.is_capturing() and fc.running():
+    s = fc.get_status()
+    fc.status("%d frames, %.1f fps, lost %d" % (s["frames_saved"], s["fps"], s["frames_lost"]))
+    fc.wait(1)
+print(fc.get_status()["last_file"])</code></pre>
+
+<h3>Planet capture with AutoAlign and autoguiding</h3>
+<pre><code>import firecapture as fc
+
+with fc.control(), fc.preserve():
+    if fc.get_align_mode() == "Planet":
+        fc.set_auto_align(True)
+    try:
+        fc.set_autoguide(True)
+    except (fc.ConnectionError, fc.TargetNotFoundError) as e:
+        print("no autoguiding:", e)
+    fc.start_capture(seconds=60, wait=True)
+# preserve() switches AutoAlign and autoguiding back</code></pre>
+
+<h3 id="examples-files">Files in python/examples</h3>
+<table>
+<tr><th>File</th><th>Shows</th></tr>
+<tr><td>switches_status.py</td><td>All on/off switches, AutoHisto, HighSpeed, capture status during a recording.</td></tr>
+<tr><td>single_frames.py</td><td>Single frames in several file types, own target folder, temporary capture root folder.</td></tr>
+<tr><td>auto_align.py</td><td>AutoAlign (only in Planet mode, error otherwise), autoguiding, short capture.</td></tr>
+</table>
+
+<h3 id="examples-devices">Device examples</h3>
+<p>Files in <code>python/examples</code>:</p>
+<table>
+<tr><th>File</th><th>Shows</th></tr>
+<tr><td>device_status.py</td><td>Read-only overview of focuser, filter wheel, filters and telescope.</td></tr>
+<tr><td>focuser_move.py</td><td>Absolute/relative moves, wait result, polling, halt.</td></tr>
+<tr><td>focus_sweep.py</td><td>Simple autofocus: sweep, sharpness per position, best position with backlash approach.</td></tr>
+<tr><td>filter_sequence.py</td><td>One SER per filter with <code>set_filter()</code> and exposure per filter.</td></tr>
+<tr><td>filterwheel_raw.py</td><td>Raw wheel positions, timing, wait without/with target.</td></tr>
+<tr><td>telescope_nudge.py</td><td>Guide pulses and MoveAxis in all directions and back.</td></tr>
+<tr><td>telescope_abort.py</td><td>Fast motion stopped with the emergency abort.</td></tr>
+<tr><td>device_errors.py</td><td>All device exceptions.</td></tr>
+</table>
+
+<h3>Focuser sweep with sharpness</h3>
+<pre><code>import numpy as np
+import firecapture as fc
+
+def sharpness():
+    a = fc.get_frame().to_numpy().astype(np.float32)
+    if a.ndim == 3:
+        a = a.mean(axis=2)
+    gy, gx = np.gradient(a)
+    return float((gx * gx + gy * gy).mean())
+
+start = fc.get_focuser_position()
+best = (start, 0.0)
+for pos in range(start - 200, start + 201, 50):
+    if not fc.running():
+        break
+    fc.move_focuser_to(pos, wait=True)
+    value = sharpness()
+    best = max(best, (pos, value), key=lambda r: r[1])
+fc.move_focuser_to(best[0], wait=True)
+print("best position", best[0])</code></pre>
+
+<h3>RGB sequence with the filter wheel</h3>
+<pre><code>import firecapture as fc
+
+with fc.control(), fc.preserve():
+    for name in ("R", "G", "B"):
+        if not fc.running():
+            break
+        fc.set_filter(name)             # file name, wheel, focus offset, filter values
+        fc.set_filetype("SER")          # after set_filter(): filters keep their own file type
+        if fc.is_focuser_connected():
+            fc.wait_focuser(timeout=60)
+        print(name, fc.start_capture(frames=300, wait=True))</code></pre>
+
+<h3>Nudge the telescope</h3>
+<pre><code>import firecapture as fc
+
+caps = fc.get_telescope_info()["capabilities"]
+if caps.get("pulse_guide"):
+    fc.pulse_guide("north", 500)
+if caps.get("move_axis") and caps.get("move_rates"):
+    try:
+        fc.start_telescope_motion("west", "slow")
+        fc.wait(2)
+    finally:
+        fc.stop_telescope_motion()</code></pre>
+
+<h2 id="faq">FAQ &amp; troubleshooting</h2>
+<dl>
+<dt><b>"Python not found"</b></dt>
+<dd>Install Python 3 from python.org and press Start again (no restart needed). For other installations see
+<a href="#run-window">key pythonCommand</a>.</dd>
+<dt><b>ConnectionError: FireCapture is not running</b></dt>
+<dd>Start FireCapture first. A script started from a console needs the file <code>python.port</code> in the FireCapture user folder.</dd>
+<dt><b>SessionBusyError</b></dt>
+<dd>Another script is still connected, or Autorun/TimeLapse/Script-Interface is open. Stop it first.</dd>
+<dt><b>ModuleNotFoundError: firecapture</b></dt>
+<dd>Set <code>PYTHONPATH</code> to the <code>python</code> folder of FireCapture (see <a href="#run-console">Console</a>).</dd>
+<dt><b>ModuleNotFoundError: numpy</b></dt>
+<dd><code>py -3 -m pip install numpy</code> (Windows) or <code>python3 -m pip install numpy</code>, using the same Python as shown in the Python window.
+Raspberry Pi OS, Debian 12+ and Ubuntu 23.04+ refuse a system-wide <code>pip install</code>
+(&quot;externally-managed-environment&quot;): use <code>sudo apt install python3-numpy</code>, or a virtual environment
+and its <code>python</code> as <a href="#run-window">pythonCommand</a>.</dd>
+<dt><b>FrameTimeoutError with long exposures</b></dt>
+<dd>Use a larger timeout: <code>fc.get_frame(timeout=2 * fc.get_exposure() / 1000 + 5)</code>.</dd>
+<dt><b>ConnectionError: focuser / filter wheel / telescope is not connected</b></dt>
+<dd>Select and connect the device in FireCapture (Settings &rarr; Hardware). Check with <code>fc.get_focuser_info()</code> etc.</dd>
+<dt><b>set_filter_position() moved the wheel, but the file name has the old filter</b></dt>
+<dd>Intended: the raw position API only moves the wheel. Use <code>fc.set_filter(name)</code>.</dd>
+<dt><b>set_filter() returns -1</b></dt>
+<dd>The filter is not in the wheel sequence of the filter settings. Only the FireCapture filter was changed.</dd>
+<dt><b>move_focuser_to(..., wait=True) returns False</b></dt>
+<dd>The focuser stopped at another position (driver limit, halt, backlash compensation). Read <code>fc.get_focuser_position()</code>.</dd>
+<dt><b>DeviceBusyError on pulse_guide()</b></dt>
+<dd>The FireCapture autoguider is running. Stop it first.</dd>
+<dt><b>Guide pulse / motion has no effect</b></dt>
+<dd>&quot;Skip guiding if mount is slewing&quot; is on and the mount is slewing, or the rate in Settings &rarr; Hardware &rarr; Telescope is 0.</dd>
+<dt><b>Settings stay changed after the script</b></dt>
+<dd>That is intended. Use <code>with fc.preserve():</code> to restore them.</dd>
+</dl>
+<div class="note warn">Scripts run with your user rights. Only run scripts from sources you trust.</div>
+
+</main>
+</div>
+</body>
+</html>
